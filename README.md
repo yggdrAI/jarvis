@@ -24,9 +24,8 @@
      Suggested file: assets/screenshots/aether-desktop.png
      Recommended: 16:9 or 16:10, clean desktop, visible bar/dock/wallpaper. -->
 
-<div align="center">
-  <sub>DESKTOP OVERVIEW — SCREENSHOT PLACEHOLDER</sub>
-</div>
+![Uploading image.png…]()
+
 
 ---
 
