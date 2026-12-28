@@ -1,0 +1,13 @@
+# Rust
+/target/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Local data
+*.sqlite
+*.sqlite-*
+*.db
+*.log
