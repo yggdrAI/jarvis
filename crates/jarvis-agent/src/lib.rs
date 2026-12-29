@@ -1,14 +1,31 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! What JARVIS can do on this computer, and the rules for doing it.
+//!
+//! `Platform` is what an operating system adapter provides. `Tools` is the only
+//! way to change anything through it: it validates, asks for approval, applies
+//! limits and keeps the audit log.
 
+mod call;
+mod error;
+mod files;
+#[cfg(target_os = "linux")]
+mod linux;
+mod platform;
 #[cfg(test)]
-mod tests {
-    use super::*;
+mod tests;
+mod tools;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
+pub use call::{Action, AudioTarget, Call, FileAction, Origin, Query, ServiceAction};
+pub use error::Error;
+pub use files::Files;
+pub use platform::*;
+pub use tools::{Access, Caller, Requested, RunView, Section, Tools, Waiter};
+
+use std::sync::Arc;
+
+/// The adapter for the system JARVIS is running on.
+pub fn native_platform() -> Arc<dyn Platform> {
+    #[cfg(target_os = "linux")]
+    return Arc::new(linux::Linux::default());
+    #[cfg(not(target_os = "linux"))]
+    return Arc::new(Unsupported);
 }

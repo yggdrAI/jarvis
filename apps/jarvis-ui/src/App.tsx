@@ -1,122 +1,206 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { Menu } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { CommandCenter } from './components/CommandCenter'
+import { Composer } from './components/Composer'
+import { ConnectionBadge } from './components/ConnectionBadge'
+import { CoreMark } from './components/CoreMark'
+import { IconButton } from './components/IconButton'
+import { LoadingMessages } from './components/LoadingMessages'
+import { MessageList } from './components/MessageList'
+import { PairingScreen } from './components/PairingScreen'
+import { Sidebar } from './components/Sidebar'
+import { useChat } from './hooks/useChat'
+import { useConnection, type Connection } from './hooks/useConnection'
+import { hasForeignReply } from './lib/conversations'
+import {
+  useIsNarrow,
+  useSidebarCollapsed,
+  useTheme,
+} from './hooks/usePreferences'
 
-function App() {
-  const [count, setCount] = useState(0)
+const STARTERS = [
+  'Explain how Rust ownership works with a short example',
+  'Write a fish function that creates a folder and enters it',
+  'Help me plan a focused two-hour study session',
+]
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+export default function App() {
+  const { connection, checkNow } = useConnection()
+  // Leaving the workspace also clears the chats it holds from memory.
+  return connection.state === 'unpaired' ? (
+    <PairingScreen onPaired={checkNow} />
+  ) : (
+    <Workspace connection={connection} onUnpaired={checkNow} />
   )
 }
 
-export default App
+function Workspace({
+  connection,
+  onUnpaired,
+}: {
+  connection: Connection
+  onUnpaired: () => void
+}) {
+  const chat = useChat(
+    connection.state === 'online' || connection.state === 'degraded',
+  )
+  const { theme, toggleTheme } = useTheme()
+  const narrow = useIsNarrow()
+  const [collapsed, setCollapsed] = useSidebarCollapsed()
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [systemOpen, setSystemOpen] = useState(false)
+  const input = useRef<HTMLTextAreaElement>(null)
+
+  const { current, generatingId } = chat
+  const empty = !current
+  const notice = connection.problem ?? chat.notice
+  const generating = !generatingId
+    ? current && hasForeignReply(current, generatingId)
+      ? 'other tab'
+      : null
+    : generatingId === current?.id
+      ? 'here'
+      : 'other chat'
+
+  useEffect(() => {
+    input.current?.focus()
+  }, [current?.id, systemOpen])
+
+  useEffect(() => {
+    if (!drawerOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDrawerOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [drawerOpen])
+
+  const select = (id: string | null) => {
+    chat.select(id)
+    setSystemOpen(false)
+    setDrawerOpen(false)
+    input.current?.focus()
+  }
+
+  return (
+    <div className="flex h-dvh overflow-hidden">
+      <Sidebar
+        conversations={chat.conversations}
+        emptyText={
+          chat.ready
+            ? 'Your chats will be listed here.'
+            : connection.state === 'offline'
+              ? 'Your chats will appear when JARVIS core is running.'
+              : 'Loading your chats'
+        }
+        currentId={systemOpen ? null : (current?.id ?? null)}
+        generatingId={generatingId}
+        drawer={narrow}
+        open={narrow ? drawerOpen : !collapsed}
+        onOpenChange={(open) =>
+          narrow ? setDrawerOpen(open) : setCollapsed(!open)
+        }
+        onSelect={select}
+        systemOpen={systemOpen}
+        onOpenSystem={() => {
+          setSystemOpen(true)
+          setDrawerOpen(false)
+        }}
+        onRename={chat.rename}
+        onDelete={chat.remove}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onUnpair={async () => {
+          if (await chat.unpair()) onUnpaired()
+        }}
+      />
+
+      <main
+        inert={narrow && drawerOpen}
+        className="ambient flex min-w-0 flex-1 flex-col"
+      >
+        <header className="flex h-14 shrink-0 items-center gap-2 px-3 sm:px-5">
+          {narrow && (
+            <IconButton
+              icon={Menu}
+              label="Open sidebar"
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen(true)}
+            />
+          )}
+          <h1 className="mr-auto truncate text-sm font-medium">
+            {systemOpen ? 'Command center' : (current?.title ?? 'New chat')}
+          </h1>
+          <ConnectionBadge state={connection.state} />
+        </header>
+
+        {systemOpen ? (
+          <CommandCenter />
+        ) : (
+        <div
+          className={`flex min-h-0 flex-1 flex-col ${empty ? 'justify-center overflow-y-auto pb-[12vh]' : ''}`}
+        >
+          {current && !current.messages ? (
+            <LoadingMessages error={chat.loadError} onRetry={chat.reload} />
+          ) : current?.messages ? (
+            <MessageList
+              key={current.id}
+              messages={current.messages}
+              canRetry={!generating}
+              onRetry={chat.retry}
+            />
+          ) : (
+            <div className="mx-auto mb-7 flex w-full max-w-204 items-center gap-4 px-5 sm:px-7">
+              <CoreMark size={44} />
+              <p className="text-2xl font-medium tracking-tight text-balance sm:text-3xl">
+                What are we working on?
+              </p>
+            </div>
+          )}
+
+          <div className="mx-auto w-full max-w-204 shrink-0 px-3 pb-4 sm:px-6">
+            {notice && (
+              <p
+                role="status"
+                className="mb-2.5 px-1 text-sm wrap-anywhere text-warn"
+              >
+                {notice}
+              </p>
+            )}
+            <Composer
+              inputRef={input}
+              draft={draft}
+              onDraftChange={setDraft}
+              connection={connection}
+              generating={generating}
+              disabled={!empty && !current.messages}
+              onSend={chat.send}
+              onStop={chat.stop}
+            />
+          </div>
+
+          {empty && (
+            <ul className="mx-auto w-full max-w-204 px-3 sm:px-6">
+              {STARTERS.map((starter) => (
+                <li key={starter}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraft(starter)
+                      input.current?.focus()
+                    }}
+                    className="w-full rounded-lg px-4 py-2.5 text-left text-sm text-muted transition-colors hover:bg-hover hover:text-ink"
+                  >
+                    {starter}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        )}
+      </main>
+    </div>
+  )
+}

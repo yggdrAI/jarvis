@@ -8,4 +8,15 @@ axum.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-reqwest.workspace = true
+futures-util.workspace = true
+jarvis-agent.workspace = true
+jarvis-core.workspace = true
+jarvis-memory.workspace = true
+uuid.workspace = true
+dirs.workspace = true
+getrandom.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tower.workspace = true
