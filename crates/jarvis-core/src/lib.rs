@@ -1,14 +1,11 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Domain types shared by every JARVIS service, and the model provider
+//! abstraction that keeps the rest of the code independent of Ollama.
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+mod ollama;
+mod provider;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use ollama::OllamaProvider;
+pub use provider::{
+    ChatEvent, ChatMessage, ChatStream, FinishReason, GenerationStats, ModelProvider, ModelStatus,
+    ProviderError, Role, ToolCall, ToolSpec,
+};
